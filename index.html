@@ -143,20 +143,20 @@ const DEFAULT_CFG = {
   avoidCrowdLevel: 2,     // 擁擠等級達到多少就不搭（0 舒適、1 一般、2 擁擠）
   catchTolerance: 1,      // 公車比你早到幾分鐘內，仍算趕得上（快步走）
   stops: [
-    { hub: "行天宮", name: "民權松江路口", exit: "出口 1", walk: 3,
+    { hub: "行天宮", name: "民權松江路口", exit: "出口 4", walk: 3,
       routes: [
         { route: "63",  toward: "內湖舊宗路", ride: 15, headway: 12 },
         { route: "225", toward: "民生社區",   ride: 16, headway: 12 }
       ] },
-    { hub: "行天宮", name: "捷運行天宮站(民生東路)", exit: "出口 4", walk: 3,
+    { hub: "行天宮", name: "捷運行天宮站(民生東路)", exit: "出口 1", walk: 2,
       routes: [
         { route: "民生幹線", toward: "麥帥新城", ride: 13, headway: 8 }
       ] },
-    { hub: "行天宮", name: "捷運行天宮站(松江路)", exit: "出口 3", walk: 2,
+    { hub: "行天宮", name: "捷運行天宮站(松江路)", exit: "出口 4", walk: 1,
       routes: [
         { route: "612", toward: "松德站", ride: 15, headway: 12 }
       ] },
-    { hub: "小巨蛋", name: "臺北小巨蛋", exit: "出口 2", walk: 2,
+    { hub: "小巨蛋", name: "臺北小巨蛋", exit: "出口 2", walk: 3,
       routes: [
         { route: "672", toward: "民生社區", ride: 10, headway: 12 },
         { route: "262", toward: "民生社區", ride: 10, headway: 15 },
@@ -172,6 +172,13 @@ const save = (k, v) => localStorage.setItem(LS(k), JSON.stringify(v));
 const today = () => new Date().toLocaleDateString("sv");
 
 let cfg = load("cfg", DEFAULT_CFG);
+// 出口修正（依 TDX 出口與站牌座標）：舊預設值自動更新，自己改過的不動
+const EXIT_FIX = { "民權松江路口": ["出口 1", 3, "出口 4", 3], "捷運行天宮站(民生東路)": ["出口 4", 3, "出口 1", 2],
+  "捷運行天宮站(松江路)": ["出口 3", 2, "出口 4", 1], "臺北小巨蛋": ["出口 2", 2, "出口 2", 3] };
+for (const st of cfg.stops || []) {
+  const f = EXIT_FIX[st.name];
+  if (f && st.exit === f[0] && st.walk === f[1]) { st.exit = f[2]; st.walk = f[3]; }
+}
 let state = Object.assign({ where: "忠孝新生", hub: "auto", walk: false }, load("ui", {}));
 let crowded = load("crowded", {});            // { "2026-12-14": ["612", ...] }
 if (!crowded[today()]) crowded = { [today()]: [] };
