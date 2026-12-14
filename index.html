@@ -454,7 +454,8 @@ function clock(min) { const d = new Date(Date.now() + min * 60000); return d.toT
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 const fm = m => Math.round(m);
 
-const pillOf = o => o.board < 1.5 ? `<div class="pill soon">進站中</div>` : `<div class="pill">${fm(o.board)}<small>分</small></div>`;
+// 比照等公車 App：分鐘直接捨去，不到 1 分鐘顯示「進站中」
+const pillOf = o => o.board < 1 ? `<div class="pill soon">進站中</div>` : `<div class="pill">${Math.floor(o.board)}<small>分</small></div>`;
 function render(data) {
   const out = document.getElementById("out");
   const all = plan(data).filter(o => isFinite(o.total) && !o.na && !o.dim);   // 沒車、站牌太遠的不顯示
