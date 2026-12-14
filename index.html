@@ -95,11 +95,16 @@
   <div class="card">
     <details id="settings">
       <summary>設定</summary>
-      <p class="small">公車即時資料來自交通部 TDX。到 <b>tdx.transportdata.tw</b> 免費註冊會員，在會員中心取得 Client Id / Secret 貼在這裡（只存在這支手機的瀏覽器）。沒填也能用，但每天只有 50 次查詢額度。</p>
-      <p class="lbl">TDX Client Id</p>
-      <input type="text" id="cid" autocomplete="off">
-      <p class="lbl" style="margin-top:8px">TDX Client Secret</p>
-      <input type="password" id="csec" autocomplete="off">
+      <p class="small">可以把金鑰存成 1Password 的登入項目（網址填 hazel-shih.github.io），點欄位就能用 Face ID 自動填入。公車即時資料來自交通部 TDX。到 <b>tdx.transportdata.tw</b> 免費註冊會員，在會員中心取得 Client Id / Secret 貼在這裡（只存在這支手機的瀏覽器）。沒填也能用，但每天只有 50 次查詢額度。</p>
+      <!-- 做成標準的帳號/密碼表單，1Password／iCloud 鑰匙圈才能用 Face ID 自動填入 -->
+      <form id="keyForm" method="post" action="#" autocomplete="on">
+        <label class="lbl" for="cid">TDX Client Id（帳號）</label>
+        <input type="text" id="cid" name="username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <label class="lbl" for="csec" style="display:block;margin-top:8px">TDX Client Secret（密碼）</label>
+        <input type="password" id="csec" name="password" autocomplete="current-password">
+        <button type="submit" class="btn2" style="margin-top:8px">儲存金鑰</button>
+        <span id="keyMsg" class="small"></span>
+      </form>
       <div class="row" style="margin-top:10px">
         <div style="font-size:15px">模擬模式（不打 API，用隨機假資料）</div>
         <label class="switch"><input type="checkbox" id="demo"><span></span></label>
@@ -187,8 +192,17 @@ $walk.onchange = () => { state.walk = $walk.checked; save("ui", state); if (last
 
 const $cid = document.getElementById("cid"), $csec = document.getElementById("csec"), $demo = document.getElementById("demo");
 $cid.value = load("cid", ""); $csec.value = load("csec", ""); $demo.checked = load("demo", false);
-$cid.onchange = () => { save("cid", $cid.value.trim()); localStorage.removeItem(LS("token")); };
-$csec.onchange = () => { save("csec", $csec.value.trim()); localStorage.removeItem(LS("token")); };
+// 自動填入有時不會觸發 change，所以 input／change／送出都存一次
+function saveKeys() {
+  const id = $cid.value.trim(), sec = $csec.value.trim();
+  if (id !== load("cid", "") || sec !== load("csec", "")) localStorage.removeItem(LS("token"));
+  save("cid", id); save("csec", sec);
+}
+["input", "change"].forEach(ev => { $cid.addEventListener(ev, saveKeys); $csec.addEventListener(ev, saveKeys); });
+document.getElementById("keyForm").addEventListener("submit", e => {
+  e.preventDefault(); saveKeys();
+  document.getElementById("keyMsg").textContent = $cid.value && $csec.value ? " 已儲存 ✓" : " 兩格都要填";
+});
 $demo.onchange = () => save("demo", $demo.checked);
 
 const $cfg = document.getElementById("cfg"), $cfgMsg = document.getElementById("cfgMsg");
@@ -335,6 +349,7 @@ let lastData = null;
 document.getElementById("go").onclick = run;
 
 async function run() {
+  if ($cid.value || $csec.value) saveKeys();
   const btn = document.getElementById("go"), out = document.getElementById("out");
   btn.disabled = true; btn.textContent = "查詢中…";
   try {
