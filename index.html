@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="通勤導航">
+<title>上班通勤導航</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#4fa58a">
+<style>
+  :root{--g1:#4fa58a;--g2:#3b7f9c;--ink:#1f2933;--mut:#6b7780;--line:#e6e9ec;--red:#e04848;--ok:#2f8f6a;--bg:#f5f7f8}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;color:var(--ink);background:var(--bg)}
+  header{background:linear-gradient(180deg,var(--g1),var(--g2));color:#fff;padding:calc(env(safe-area-inset-top) + 18px) 18px 18px}
+  header h1{margin:0 0 4px;font-size:24px}
+  header .sub{opacity:.85;font-size:13px}
+  main{padding:14px;max-width:560px;margin:0 auto}
+  .card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .lbl{font-size:13px;color:var(--mut);margin:0 0 8px}
+  .seg{display:flex;gap:6px;margin-bottom:14px}
+  .seg button{flex:1;padding:10px 4px;border:1px solid var(--line);background:#fff;border-radius:10px;font-size:15px;color:var(--ink)}
+  .seg button.on{background:var(--g2);border-color:var(--g2);color:#fff;font-weight:600}
+  .row{display:flex;align-items:center;justify-content:space-between}
+  .switch{position:relative;width:52px;height:30px}
+  .switch input{opacity:0;width:0;height:0}
+  .switch span{position:absolute;inset:0;background:#cfd6db;border-radius:30px;transition:.2s}
+  .switch span:before{content:"";position:absolute;width:24px;height:24px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+  .switch input:checked+span{background:var(--ok)}
+  .switch input:checked+span:before{transform:translateX(22px)}
+  .go{width:100%;padding:16px;border:0;border-radius:14px;background:var(--g2);color:#fff;font-size:18px;font-weight:700;margin-bottom:12px}
+  .go:disabled{opacity:.6}
+  .hero{border-left:6px solid var(--ok)}
+  .hero-row{display:flex;gap:12px;align-items:center}
+  .hero-row .pill{flex-shrink:0}
+  .hero .big{font-size:22px;font-weight:700;margin:4px 0 6px;line-height:1.35}
+  .hero .meta{color:var(--mut);font-size:14px;line-height:1.6}
+  .decision{display:inline-block;background:#e8f5ef;color:var(--ok);font-weight:700;border-radius:8px;padding:4px 10px;margin-bottom:6px}
+  .decision.switch-line{background:#fff3e0;color:#c46a00}
+  .opt{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line);align-items:center}
+  .opt:first-child{border-top:0}
+  .pill{min-width:74px;height:46px;border:3px solid #9aa3aa;border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:600}
+  .pill small{font-size:11px;margin-left:2px}
+  .pill.soon{border-color:var(--red);color:var(--red);font-size:14px}
+  .pill.na{border-color:#ccd2d6;color:#9aa3aa;font-size:13px}
+  .opt .body{flex:1;min-width:0}
+  .opt .t1{font-size:16px}
+  .opt .t1 .dir{color:var(--mut);font-size:14px}
+  .opt .t2{font-size:15px;font-weight:600}
+  .opt .t3{font-size:12.5px;color:var(--mut);margin-top:2px}
+  .opt .arr{text-align:right;font-size:13px;color:var(--mut)}
+  .opt .arr b{display:block;font-size:18px;color:var(--ink)}
+  .opt.dim{opacity:.45}
+  .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;margin-right:4px;background:#eef1f3;color:var(--mut)}
+  .tag.warn{background:#fff3e0;color:#c46a00}
+  .tag.bad{background:#fde8e8;color:var(--red)}
+  .crowd{border:1px solid var(--line);background:#fff;border-radius:8px;font-size:12px;padding:4px 6px;margin-top:4px;color:var(--mut)}
+  .crowd.on{background:var(--red);border-color:var(--red);color:#fff}
+  .err{color:var(--red);font-size:14px;white-space:pre-wrap}
+  details summary{font-size:15px;font-weight:600;cursor:pointer}
+  input[type=text],input[type=password],textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;font-size:14px;font-family:inherit}
+  textarea{font-family:ui-monospace,Menlo,monospace;font-size:12px;height:320px}
+  .small{font-size:12.5px;color:var(--mut);line-height:1.6}
+  .btn2{padding:8px 12px;border:1px solid var(--line);background:#fff;border-radius:8px;font-size:14px;margin:6px 6px 0 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>上班通勤導航</h1>
+  <div class="sub">行天宮 or 小巨蛋？按一下就知道</div>
+</header>
+<main>
+  <div class="card">
+    <p class="lbl">我現在在</p>
+    <div class="seg" id="segWhere">
+      <button data-v="忠孝新生">忠孝新生</button>
+      <button data-v="松江南京">松江南京</button>
+      <button data-v="行天宮">已到行天宮</button>
+    </div>
+    <p class="lbl">今天想去</p>
+    <div class="seg" id="segHub">
+      <button data-v="auto">幫我選</button>
+      <button data-v="行天宮">行天宮</button>
+      <button data-v="小巨蛋">小巨蛋</button>
+    </div>
+    <div class="row">
+      <div><div style="font-size:16px">今天想走路</div><div class="small">可接受較遠的站牌，並加入「下捷運直接走到公司」</div></div>
+      <label class="switch"><input type="checkbox" id="walk"><span></span></label>
+    </div>
+  </div>
+
+  <button class="go" id="go">算一下</button>
+  <div id="out"></div>
+
+  <div class="card">
+    <details id="settings">
+      <summary>設定</summary>
+      <p class="small">公車即時資料來自交通部 TDX。到 <b>tdx.transportdata.tw</b> 免費註冊會員，在會員中心取得 Client Id / Secret 貼在這裡（只存在這支手機的瀏覽器）。沒填也能用，但每天只有 50 次查詢額度。</p>
+      <p class="lbl">TDX Client Id</p>
+      <input type="text" id="cid" autocomplete="off">
+      <p class="lbl" style="margin-top:8px">TDX Client Secret</p>
+      <input type="password" id="csec" autocomplete="off">
+      <div class="row" style="margin-top:10px">
+        <div style="font-size:15px">模擬模式（不打 API，用隨機假資料）</div>
+        <label class="switch"><input type="checkbox" id="demo"><span></span></label>
+      </div>
+      <p class="lbl" style="margin-top:14px">路線與時間參數（JSON）</p>
+      <p class="small">單位都是「分鐘」。<b>mrt</b>：從各站到該轉乘站「走出捷運站到地面」要幾分鐘（含轉乘、等車）。<b>walk</b>：從出口走到站牌。<b>ride</b>：公車從上車站到公司附近下車站。<b>headway</b>：班距。下一班的時間會用公車即時位置推算，路上看不到車時才用這個數字。<b>toward</b>：方向（跟等公車 App 上「往 XX」一樣）。<b>city</b>：Taipei 或 NewTaipei，留空會自動試。</p>
+      <textarea id="cfg" spellcheck="false"></textarea>
+      <button class="btn2" id="saveCfg">儲存設定</button>
+      <button class="btn2" id="resetCfg">還原預設</button>
+      <button class="btn2" id="clearCache">清除方向快取</button>
+      <div id="cfgMsg" class="small"></div>
+    </details>
+  </div>
+</main>
+
+<script>
+/* ---------------- 預設設定（數字都可以在「設定」改） ---------------- */
+const DEFAULT_CFG = {
+  hubs: {
+    "行天宮": {
+      // 從「我在的站」到「行天宮站地面」的分鐘數（含乘車、出站）
+      mrt: { "忠孝新生": 6, "松江南京": 4, "行天宮": 1 },
+      walkToOffice: 45   // 想走路時：從行天宮直接走到公司
+    },
+    "小巨蛋": {
+      // 松江南京轉綠線往松山：轉乘步行＋等車＋2 站＋出站
+      mrt: { "忠孝新生": 14, "松江南京": 11 },
+      walkToOffice: 25
+    }
+  },
+  lastMile: 3,            // 下公車走到公司
+  maxStopWalkLazy: 5,     // 不想走路時，站牌步行超過幾分鐘就不考慮
+  avoidCrowdLevel: 2,     // 擁擠等級達到多少就不搭（0 舒適、1 一般、2 擁擠）
+  catchTolerance: 1,      // 公車比你早到幾分鐘內，仍算趕得上（快步走）
+  stops: [
+    { hub: "行天宮", name: "民權松江路口", exit: "出口 1", walk: 3,
+      routes: [
+        { route: "63",  toward: "內湖舊宗路", ride: 15, headway: 12 },
+        { route: "225", toward: "民生社區",   ride: 16, headway: 12 }
+      ] },
+    { hub: "行天宮", name: "捷運行天宮站(民生東路)", exit: "出口 4", walk: 3,
+      routes: [
+        { route: "民生幹線", toward: "麥帥新城", ride: 13, headway: 8 }
+      ] },
+    { hub: "行天宮", name: "捷運行天宮站(松江路)", exit: "出口 3", walk: 2,
+      routes: [
+        { route: "612", toward: "松德站", ride: 15, headway: 12 }
+      ] },
+    { hub: "小巨蛋", name: "臺北小巨蛋", exit: "出口 2", walk: 2,
+      routes: [
+        { route: "672", toward: "民生社區", ride: 10, headway: 12 },
+        { route: "262", toward: "民生社區", ride: 10, headway: 15 },
+        { route: "905", toward: "民生社區", ride: 10, headway: 15 }
+      ] }
+  ]
+};
+
+/* ---------------- 狀態 ---------------- */
+const LS = k => "commute." + k;
+const load = (k, d) => { try { const v = localStorage.getItem(LS(k)); return v == null ? d : JSON.parse(v); } catch { return d; } };
+const save = (k, v) => localStorage.setItem(LS(k), JSON.stringify(v));
+const today = () => new Date().toLocaleDateString("sv");
+
+let cfg = load("cfg", DEFAULT_CFG);
+let state = Object.assign({ where: "忠孝新生", hub: "auto", walk: false }, load("ui", {}));
+let crowded = load("crowded", {});            // { "2026-12-14": ["612", ...] }
+if (!crowded[today()]) crowded = { [today()]: [] };
+
+/* ---------------- UI 綁定 ---------------- */
+function bindSeg(id, key) {
+  const el = document.getElementById(id);
+  const paint = () => el.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === state[key]));
+  el.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    state[key] = b.dataset.v; save("ui", state); paint();
+    if (lastData) render(lastData);
+  });
+  paint();
+}
+bindSeg("segWhere", "where");
+bindSeg("segHub", "hub");
+const $walk = document.getElementById("walk");
+$walk.checked = state.walk;
+$walk.onchange = () => { state.walk = $walk.checked; save("ui", state); if (lastData) render(lastData); };
+
+const $cid = document.getElementById("cid"), $csec = document.getElementById("csec"), $demo = document.getElementById("demo");
+$cid.value = load("cid", ""); $csec.value = load("csec", ""); $demo.checked = load("demo", false);
+$cid.onchange = () => { save("cid", $cid.value.trim()); localStorage.removeItem(LS("token")); };
+$csec.onchange = () => { save("csec", $csec.value.trim()); localStorage.removeItem(LS("token")); };
+$demo.onchange = () => save("demo", $demo.checked);
+
+const $cfg = document.getElementById("cfg"), $cfgMsg = document.getElementById("cfgMsg");
+$cfg.value = JSON.stringify(cfg, null, 2);
+document.getElementById("saveCfg").onclick = () => {
+  try { cfg = JSON.parse($cfg.value); save("cfg", cfg); $cfgMsg.textContent = "已儲存 ✓"; }
+  catch (e) { $cfgMsg.textContent = "JSON 格式錯誤：" + e.message; }
+};
+document.getElementById("resetCfg").onclick = () => {
+  cfg = JSON.parse(JSON.stringify(DEFAULT_CFG)); save("cfg", cfg); $cfg.value = JSON.stringify(cfg, null, 2); $cfgMsg.textContent = "已還原預設";
+};
+document.getElementById("clearCache").onclick = () => { localStorage.removeItem(LS("routeMeta")); $cfgMsg.textContent = "已清除"; };
+
+/* ---------------- TDX API ---------------- */
+const TDX = "https://tdx.transportdata.tw";
+async function getToken() {
+  const id = load("cid", ""), sec = load("csec", "");
+  if (!id || !sec) return null;                       // 匿名模式
+  const t = load("token", null);
+  if (t && t.exp > Date.now() + 60000) return t.v;
+  const r = await fetch(TDX + "/auth/realms/TDXConnect/protocol/openid-connect/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "client_credentials", client_id: id, client_secret: sec })
+  });
+  if (!r.ok) throw new Error("TDX 登入失敗（" + r.status + "），請檢查 Client Id / Secret");
+  const j = await r.json();
+  save("token", { v: j.access_token, exp: Date.now() + j.expires_in * 1000 });
+  return j.access_token;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function api(path) {
+  const tok = await getToken();
+  const url = TDX + "/api/basic" + path + (path.includes("?") ? "&" : "?") + "$format=JSON";
+  for (let attempt = 0; ; attempt++) {
+    const r = await fetch(url, { headers: tok ? { Authorization: "Bearer " + tok } : {} });
+    if (r.status === 429) {
+      if (tok && attempt < 3) { await sleep(1200 * (attempt + 1)); continue; }   // 每秒次數超過：等一下再試
+      throw new Error(tok
+        ? "TDX 說請求太頻繁（429），等幾秒再按一次。"
+        : "TDX 匿名額度用完了（429）。請在設定填入 TDX 金鑰。");
+    }
+    if (r.status === 401) { localStorage.removeItem(LS("token")); throw new Error("TDX 金鑰驗證失敗（401），再按一次試試，或檢查金鑰。"); }
+    if (!r.ok) throw new Error("TDX 回應 " + r.status);
+    return r.json();
+  }
+}
+const q = s => encodeURIComponent(s).replace(/'/g, "%27");
+
+// 找出路線屬於哪個縣市、哪個方向是「往 toward」，結果快取 7 天
+async function routeMeta(rt) {
+  const cache = load("routeMeta", {});
+  const key = rt.route + "|" + rt.toward;
+  if (cache[key] && cache[key].ts > Date.now() - 7 * 864e5) return cache[key];
+  const cities = rt.city ? [rt.city] : ["Taipei", "NewTaipei"];
+  for (const city of cities) {
+    const list = await api(`/v2/Bus/Route/City/${city}/${q(rt.route)}?$filter=RouteName/Zh_tw eq '${q(rt.route)}'`);
+    if (!list.length) continue;
+    const r0 = list[0];
+    let dir = rt.direction;
+    if (dir == null) {
+      const dest = r0.DestinationStopNameZh || "", dep = r0.DepartureStopNameZh || "";
+      if (dest.includes(rt.toward) || rt.toward.includes(dest)) dir = 0;
+      else if (dep.includes(rt.toward) || rt.toward.includes(dep)) dir = 1;
+    }
+    const m = { city, dir, ts: Date.now(), dep: r0.DepartureStopNameZh, dest: r0.DestinationStopNameZh };
+    const fresh = load("routeMeta", {});   // 重新讀，避免同時查詢互相覆蓋
+    fresh[key] = m; save("routeMeta", fresh);
+    return m;
+  }
+  throw new Error(`TDX 找不到路線「${rt.route}」`);
+}
+
+const STATUS = { 1: "尚未發車", 2: "交管不停靠", 3: "末班已過", 4: "今日未營運" };
+// 同一個縣市的所有站牌＋路線，一次 API 就查完
+async function fetchCityEta(city, jobs) {
+  const ors = (field, vals) => "(" + [...new Set(vals)].map(v => `${field} eq '${v.replace(/'/g, "''")}'`).join(" or ") + ")";
+  const filter = ors("StopName/Zh_tw", jobs.map(j => j.stop.name)) + " and " + ors("RouteName/Zh_tw", jobs.map(j => j.rt.route));
+  return api(`/v2/Bus/EstimatedTimeOfArrival/City/${city}?$filter=${encodeURIComponent(filter)}`);
+}
+function pickEta(rows, stop, rt, m, sor) {
+  let cand = rows.filter(r => r.RouteName && r.RouteName.Zh_tw === rt.route && r.StopName && r.StopName.Zh_tw === stop.name);
+  if (m.dir != null) cand = cand.filter(r => r.Direction === m.dir);
+  // 只看全程車的站牌，排除開不到公司的區間車（例如 225區 終點民權敦化路口）
+  if (sor) { const main = cand.filter(r => r.StopID === sor.ids[sor.my]); if (main.length) cand = main; }
+  if (!cand.length) return { err: m.dir == null ? `無法判斷方向（${m.dep}↔${m.dest}），請在設定加 "direction": 0 或 1` : "這站查無資料（站名可能不同）" };
+  const withEta = cand.filter(r => r.EstimateTime != null).sort((a, b) => a.EstimateTime - b.EstimateTime);
+  if (withEta.length) return { eta: withEta[0].EstimateTime / 60, plate: withEta[0].PlateNumb, at: withEta[0].SrcUpdateTime || withEta[0].UpdateTime };
+  return { err: STATUS[cand[0].StopStatus] || "目前沒有預估時間" };
+}
+function fakeEta() { const x = Math.random(); return x < 0.08 ? { err: "尚未發車" } : { eta: Math.round(Math.random() * 25 * 10) / 10 }; }
+
+// 臺北市公共運輸處「公車車上擁擠度」：每台車（車牌）的擁擠等級與車上人數
+const CROWD_URL = "https://tcgbusfs.blob.core.windows.net/blobbus/TstBusSeatEvent.json";
+const LEVEL = ["舒適", "一般", "擁擠"];
+async function fetchCrowd() {
+  try {
+    const r = await fetch(CROWD_URL, { cache: "no-store" });
+    if (!r.ok) return null;
+    const cutoff = Date.now() - 20 * 60000;                 // 20 分鐘沒更新的車不算
+    return ((await r.json()).BusInfo || []).filter(b => new Date(b.DataTime.replace(" ", "T") + "+08:00").getTime() > cutoff);
+  } catch { return null; }   // 擁擠資料拿不到時，照樣算時間
+}
+// 每條路線、每個方向的站序（TDX StopOfRoute），快取 7 天
+async function stopOrder(city, cj) {
+  const cache = load("sor", {});
+  const need = cj.filter(j => { const c = cache[city + "|" + j.rt.route + "|" + j.meta.dir + "|" + j.stop.name]; return !c || c.ts < Date.now() - 7 * 864e5; });
+  if (need.length) {
+    const filter = [...new Set(need.map(j => j.rt.route))].map(r => `RouteName/Zh_tw eq '${r.replace(/'/g, "''")}'`).join(" or ");
+    const rows = await api(`/v2/Bus/StopOfRoute/City/${city}?$filter=${encodeURIComponent(filter)}`);
+    for (const j of need) {
+      const cands = rows.filter(r => r.RouteName.Zh_tw === j.rt.route && r.Direction === j.meta.dir)
+        .map(r => ({ routeID: r.RouteID, ids: r.Stops.map(x => x.StopID), my: r.Stops.findIndex(x => x.StopName.Zh_tw === j.stop.name) }))
+        .filter(c => c.my >= 0).sort((a, b) => b.ids.length - a.ids.length);
+      if (cands[0]) cache[city + "|" + j.rt.route + "|" + j.meta.dir + "|" + j.stop.name] = { ...cands[0], ts: Date.now() };
+    }
+    save("sor", cache);
+  }
+  return cj.map(j => cache[city + "|" + j.rt.route + "|" + j.meta.dir + "|" + j.stop.name]);
+}
+// 還沒到我這站的車，近的排前面：[{level, num, away}]
+// 還沒到我這站的車，近的排前面：[{away 還有幾站, level 擁擠等級, num 車上人數}]
+// 位置優先用 TDX 即時位置（每台車都有）；擁擠度用車牌對到臺北市擁擠資料
+function upcomingBuses(pos, crowd, sor, dir) {
+  if (!sor) return null;
+  const crowdBy = {};
+  for (const b of crowd || []) crowdBy[b.BusID] = b;
+  const src = pos
+    ? pos.filter(b => b.RouteID === sor.routeID && b.Direction === dir).map(b => ({ plate: b.PlateNumb, stopID: b.StopID, entering: b.A2EventType === 1 }))
+    : (crowd || []).filter(b => b.RouteID === sor.routeID && String(b.GoBack) === String(dir)).map(b => ({ plate: b.BusID, stopID: b.StopID, entering: b.CarOnStop === "1" }));
+  const list = [];
+  for (const b of src) {
+    const idx = sor.ids.indexOf(b.stopID);
+    if (idx < 0 || idx > sor.my || (idx === sor.my && !b.entering)) continue;
+    const c = crowdBy[b.plate];
+    list.push({ away: sor.my - idx, plate: b.plate, level: c ? c.Level : undefined, num: c ? c.RemainingNum : undefined });
+  }
+  return list.sort((a, b) => a.away - b.away);
+}
+function fakeUpcoming() { return [0, 1, 2].map(k => { const l = Math.random() < 0.3 ? 2 : Math.random() < 0.5 ? 1 : 0; return { level: l, num: [8, 25, 50][l], away: 2 + k * 6 }; }); }
+
+/* ---------------- 主流程 ---------------- */
+let lastData = null;
+document.getElementById("go").onclick = run;
+
+async function run() {
+  const btn = document.getElementById("go"), out = document.getElementById("out");
+  btn.disabled = true; btn.textContent = "查詢中…";
+  try {
+    const demo = load("demo", false);
+    const jobs = [];
+    for (const stop of cfg.stops) for (const rt of stop.routes)
+      jobs.push({ stop, rt });
+    let results;
+    const crowdP = demo ? null : fetchCrowd();
+    if (demo) results = jobs.map(j => ({ ...j, ...fakeEta() }));
+    else {
+      // 1) 路線的縣市與方向（有快取，平常不用打 API；第一次會逐條慢慢查）
+      for (const j of jobs) {
+        try { j.meta = await routeMeta(j.rt); }
+        catch (e) { if (/登入|429|401/.test(e.message)) throw e; j.err = e.message; }
+      }
+      // 2) 每個縣市只打一次即時到站 API
+      const byCity = {};
+      for (const j of jobs) if (j.meta) (byCity[j.meta.city] ||= []).push(j);
+      results = jobs.filter(j => !j.meta).map(j => ({ ...j }));
+      for (const [city, cj] of Object.entries(byCity)) {
+        const rows = await fetchCityEta(city, cj);
+        let sors = [], pos = null;
+        try { sors = await stopOrder(city, cj); } catch (e) { console.warn("站序查詢失敗", e); }
+        try {
+          const f = [...new Set(cj.map(j => j.rt.route))].map(r => `RouteName/Zh_tw eq '${r.replace(/'/g, "''")}'`).join(" or ");
+          pos = await api(`/v2/Bus/RealTimeNearStop/City/${city}?$filter=${encodeURIComponent(f)}`);
+        } catch (e) { console.warn("車輛位置查詢失敗", e); }
+        const crowd = await crowdP;
+        cj.forEach((j, i) => results.push({ ...j, ...pickEta(rows, j.stop, j.rt, j.meta, sors[i]), upcoming: upcomingBuses(pos, crowd, sors[i], j.meta.dir) }));
+      }
+    }
+    if (demo) results.forEach(r => r.upcoming = fakeUpcoming());
+    lastData = { fetchedAt: Date.now(), results, crowdOk: demo || !!(await crowdP) };
+    render(lastData);
+  } catch (e) {
+    out.innerHTML = `<div class="card err">${esc(e.message)}${e instanceof TypeError ? "\n（可能是網路或瀏覽器擋住了連線）" : ""}</div>`;
+  } finally { btn.disabled = false; btn.textContent = "重新計算"; }
+}
+
+function plan(data) {
+  const where = state.where;
+  const elapsed = (Date.now() - data.fetchedAt) / 60000;   // 切換選項時把經過的時間扣掉
+  const isCrowded = r => crowded[today()].includes(r);
+  const opts = [];
+  for (const res of data.results) {
+    const { stop, rt } = res;
+    const hub = cfg.hubs[stop.hub];
+    const mrt = hub.mrt[where];
+    if (mrt == null) continue;                               // 例如人已在行天宮，就不考慮小巨蛋
+    if (state.hub !== "auto" && state.hub !== stop.hub) continue;
+    const o = { kind: "bus", hub: stop.hub, stop, rt, mrt, tags: [] };
+    o.atStop = mrt + stop.walk;
+    if (!state.walk && stop.walk > cfg.maxStopWalkLazy) { o.tags.push(["bad", "站牌太遠"]); o.dim = true; }
+    if (res.err) { o.na = res.err; o.total = Infinity; opts.push(o); continue; }
+    o.eta = Math.max(0, res.eta - elapsed);
+    const hw = rt.headway || 12;
+    const up = res.upcoming;                                  // 下一班、下下班…的擁擠度
+    const avoid = cfg.avoidCrowdLevel ?? 2;
+    // 每站平均幾分鐘：用第一台車的「到站時間 ÷ 還有幾站」推算，再套到後面的車
+    const mps = up && up[0] && up[0].away > 0 ? Math.min(4, Math.max(0.8, o.eta / up[0].away)) : 2;
+    const times = [o.eta];
+    for (let i = 1; i < 6; i++) {
+      const prev = times[i - 1];
+      times.push(up && up[i] ? Math.max(prev + 2, up[i].away * mps) : prev + hw);  // 路上沒看到車才用班距
+    }
+    let missed = 0, skipped = 0, k = 0;
+    for (; k < 6; k++) {
+      const t = times[k];
+      const info = up ? up[k] : undefined;
+      if (t < o.atStop - (cfg.catchTolerance ?? 1)) { missed++; continue; }   // 差 1 分鐘內算趕得上（快步走）
+      if (info && info.level >= avoid) { skipped++; continue; }
+      o.board = t; o.busInfo = info; break;
+    }
+    if (o.board == null) o.board = times[5] + hw;
+    o.k = k;
+    if (missed) o.tags.push(["warn", `趕不上前 ${missed} 班`]);
+    if (skipped) o.tags.push(["bad", `跳過 ${skipped} 班太擠的`]);
+    if (k > 0) o.tags.push(["", "到站時間為估計"]);
+    const bi = o.busInfo;
+    if (bi) o.tags.push([["", "warn", "bad"][bi.level] || "", `${LEVEL[bi.level] ?? "?"}・車上 ${bi.num} 人・還有 ${bi.away} 站`]);
+    else o.tags.push(["", up ? "這班擁擠度未知" : "擁擠度無資料"]);
+    if (up && up.length) o.upLine = up.slice(0, 4).map((b, i) => `${i + 1}:${LEVEL[b.level] ?? "?"}`).join("　");
+    o.wait = o.board - o.atStop;
+    o.total = o.board + rt.ride + cfg.lastMile;
+    if (o.dim) o.total += 1000;                             // 排到後面
+    opts.push(o);
+  }
+  if (state.walk) for (const [name, hub] of Object.entries(cfg.hubs)) {
+    if (hub.mrt[where] == null || !hub.walkToOffice) continue;
+    if (state.hub !== "auto" && state.hub !== name) continue;
+    opts.push({ kind: "walk", hub: name, mrt: hub.mrt[where], total: hub.mrt[where] + hub.walkToOffice, tags: [] });
+  }
+  opts.sort((a, b) => a.total - b.total);
+  return opts;
+}
+
+function clock(min) { const d = new Date(Date.now() + min * 60000); return d.toTimeString().slice(0, 5); }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+const fm = m => Math.round(m);
+
+const pillOf = o => o.board < 1.5 ? `<div class="pill soon">進站中</div>` : `<div class="pill">${fm(o.board)}<small>分</small></div>`;
+function render(data) {
+  const out = document.getElementById("out");
+  const all = plan(data).filter(o => isFinite(o.total) && !o.na && !o.dim);   // 沒車、站牌太遠的不顯示
+  const best = all[0];
+  if (!best) { out.innerHTML = `<div class="card err">目前沒有可搭的公車</div>`; return; }
+  const opts = all.filter(o => o.hub === best.hub);          // 決定了哪一站，就只列那一站
+  const crowdTag = o => o.busInfo && LEVEL[o.busInfo.level]
+    ? `<span class="tag ${["", "warn", "bad"][o.busInfo.level]}">${LEVEL[o.busInfo.level]}</span>` : "";
+
+  let decision = "";
+  if (state.where !== "行天宮" && state.hub === "auto")
+    decision = best.hub === "小巨蛋"
+      ? `<span class="decision switch-line">松江南京轉綠線 → 小巨蛋</span>`
+      : `<span class="decision">不用轉車 → 行天宮</span>`;
+  const what = best.kind === "walk"
+    ? `${best.hub}站出來直接走`
+    : `${esc(best.stop.exit)} →「${esc(best.stop.name)}」搭 <b>${esc(best.rt.route)}</b>`;
+  const meta = best.kind === "walk" ? "" : `公車 ${clock(best.board)} 來${crowdTag(best) ? " " + crowdTag(best) : ""}・`;
+  let html = `<div class="card hero">${decision}<div class="hero-row">${best.kind === "walk" ? `<div class="pill na">🚶</div>` : pillOf(best)}
+    <div><div class="big">${what}</div>
+    <div class="meta">${meta}<b style="color:var(--ink);font-size:17px">${clock(best.total)}</b> 到公司</div></div></div></div>`;
+
+  if (opts.length > 1) {
+    html += `<div class="card"><p class="lbl">其他選擇</p>`;
+    for (const o of opts.slice(1)) {
+      if (o.kind === "walk") {
+        html += `<div class="opt"><div class="pill na">🚶</div><div class="body"><div class="t2">直接走到公司</div></div>
+          <div class="arr"><b>${clock(o.total)}</b>到公司</div></div>`;
+        continue;
+      }
+      const pill = pillOf(o);
+      html += `<div class="opt">${pill}
+        <div class="body"><div class="t1">${esc(o.rt.route)} <span class="dir">往${esc(o.rt.toward)}</span></div>
+        <div class="t2">${esc(o.stop.name)}</div>
+        <div class="t3">${esc(o.stop.exit)} ${crowdTag(o)}</div></div>
+        <div class="arr"><b>${clock(o.total)}</b>到公司</div></div>`;
+    }
+    html += `</div>`;
+  }
+  out.innerHTML = html;
+}
+</script>
+</body>
+</html>
